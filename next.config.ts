@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["nastily-undertone-evolve.ngrok-free.dev"],
+  allowedDevOrigins: [
+    "nastily-undertone-evolve.ngrok-free.dev",
+    "192.168.100.27",
+  ],
   serverExternalPackages: ["@modelcontextprotocol/sdk", "eventsource"],
 
   async headers() {

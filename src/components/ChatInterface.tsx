@@ -2,7 +2,15 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Loader2, Trash2, Menu, Sparkles, RefreshCw } from "lucide-react";
+import {
+  Send,
+  Loader2,
+  Trash2,
+  Menu,
+  Sparkles,
+  RefreshCw,
+  Download,
+} from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import type { ChatMessage, AgentConfig, SSEEvent, ToolCallInfo } from "@/types";
 import MessageBubble from "./MessageBubble";
@@ -39,6 +47,19 @@ export default function ChatInterface({
   const rafRef = useRef<number | null>(null);
   // Persistent AudioContext — created during user gesture, reused for chime
   const audioCtxRef = useRef<AudioContext | null>(null);
+  // PWA install — show button on any HTTPS page that isn't already installed.
+  // deferredPrompt is captured when Chrome fires beforeinstallprompt (requires
+  // engagement on real URLs). The button always shows on HTTPS so users on
+  // ngrok / production get manual instructions before engagement is met.
+  type DeferredPrompt = Event & {
+    prompt(): Promise<void>;
+    userChoice: Promise<{ outcome: string }>;
+  };
+  const deferredPromptRef = useRef<DeferredPrompt | null>(null);
+  const [promptReady, setPromptReady] = useState(false); // native prompt available
+  const [isPwa, setIsPwa] = useState(false); // running as installed PWA
+  const [isSecureCtx, setIsSecureCtx] = useState(false); // on HTTPS / localhost (client-only)
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   // â”€â”€ Smart scroll: only follow if near bottom or forced â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const scrollToBottom = useCallback(() => {
@@ -94,6 +115,76 @@ export default function ChatInterface({
     },
     [],
   );
+
+  // Detect if already running as installed PWA (standalone/fullscreen).
+  // Detect when Chrome is ready to show the native install prompt.
+  // isSecureCtx is set here (client-only) — never in JSX to avoid SSR
+  // hydration mismatches that would silently suppress the Install button.
+  useEffect(() => {
+    setIsSecureCtx(window.isSecureContext);
+
+    const mq = window.matchMedia("(display-mode: standalone)");
+    setIsPwa(mq.matches);
+    const onMqChange = (e: MediaQueryListEvent) => setIsPwa(e.matches);
+    mq.addEventListener("change", onMqChange);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      deferredPromptRef.current = e as DeferredPrompt;
+      setPromptReady(true);
+    };
+    const onInstalled = () => {
+      setPromptReady(false);
+      deferredPromptRef.current = null;
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      mq.removeEventListener("change", onMqChange);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  // Returns platform-specific manual install steps.
+  // On Android/desktop, Chrome requires the user to have visited the site
+  // at least twice with interaction before "Add to Home Screen" appears.
+  const getInstallSteps = () => {
+    const ua = navigator.userAgent;
+    if (/iphone|ipad|ipod/i.test(ua))
+      return {
+        steps: [
+          "Open in Safari (not Chrome)",
+          'Tap Share ⬆ → "Add to Home Screen"',
+        ],
+        note: null,
+      };
+    if (/android/i.test(ua))
+      return {
+        steps: ['Tap Chrome menu ⋮ → "Add to Home Screen"'],
+        note: 'If "Add to Home Screen" is missing, visit this page once more and interact with it — Chrome requires 2 visits before enabling install.',
+      };
+    return {
+      steps: ["Click the install icon ⊕ in Chrome's address bar"],
+      note: "If the ⊕ icon is not visible, interact with the page for a moment (type something, scroll) and it will appear.",
+    };
+  };
+
+  const handleInstall = useCallback(async () => {
+    if (deferredPromptRef.current) {
+      // Native prompt is ready — use it directly
+      await deferredPromptRef.current.prompt();
+      const { outcome } = await deferredPromptRef.current.userChoice;
+      if (outcome === "accepted") {
+        setPromptReady(false);
+        deferredPromptRef.current = null;
+        setShowInstallGuide(false);
+      }
+    } else {
+      // Engagement threshold not met yet — show manual instructions
+      setShowInstallGuide((prev) => !prev);
+    }
+  }, []);
 
   // Pre-create AudioContext ~300 ms after mount so it is ready before the
   // first message. new AudioContext() can block the main thread for 1-3 s on
@@ -493,15 +584,62 @@ export default function ChatInterface({
             </p>
           </div>
         </div>
-        {messages.length > 0 && (
-          <button
-            onClick={clearChat}
-            className="flex items-center gap-1.5 text-xs text-gray-500 dark:hover:text-gray-300 hover:text-gray-700 transition-colors px-2 py-1.5 rounded-lg dark:hover:bg-white/8 hover:bg-black/8 shrink-0 ml-2"
-          >
-            <Trash2 size={12} />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
-        )}
+        <div className="flex items-center gap-1 shrink-0 ml-2">
+          {/* Show Install button on any HTTPS page that isn't already a PWA.
+              isSecureCtx is set in useEffect (never in JSX) to avoid the
+              SSR hydration mismatch that would silently hide the button. */}
+          {!isPwa && isSecureCtx && (
+            <div className="relative">
+              <button
+                onClick={handleInstall}
+                title={promptReady ? "Install app" : "How to install this app"}
+                className="flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 transition-colors px-2 py-1.5 rounded-lg dark:hover:bg-white/8 hover:bg-black/8"
+              >
+                <Download size={13} />
+                <span className="hidden sm:inline">Install</span>
+              </button>
+
+              {showInstallGuide &&
+                (() => {
+                  const { steps, note } = getInstallSteps();
+                  return (
+                    <div
+                      className="absolute right-0 top-full mt-2 w-72 rounded-xl p-4 shadow-xl z-50 text-xs"
+                      style={{
+                        background: "var(--c-surface)",
+                        border: "1px solid var(--c-border)",
+                      }}
+                    >
+                      <p className="font-semibold text-gray-200 mb-2">
+                        Install this app
+                      </p>
+                      <ol className="space-y-1.5 text-gray-400 list-decimal list-inside">
+                        {steps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                      {note && <p className="mt-3 text-amber-500/80">{note}</p>}
+                      <button
+                        onClick={() => setShowInstallGuide(false)}
+                        className="mt-3 w-full text-center text-gray-500 hover:text-gray-300 transition-colors"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  );
+                })()}
+            </div>
+          )}
+          {messages.length > 0 && (
+            <button
+              onClick={clearChat}
+              className="flex items-center gap-1.5 text-xs text-gray-500 dark:hover:text-gray-300 hover:text-gray-700 transition-colors px-2 py-1.5 rounded-lg dark:hover:bg-white/8 hover:bg-black/8"
+            >
+              <Trash2 size={12} />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* â”€â”€ Messages â”€â”€ */}
