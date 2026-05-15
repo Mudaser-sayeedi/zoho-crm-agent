@@ -41,8 +41,8 @@ type ConnectionState = "idle" | "connecting" | "connected" | "error";
 
 const INPUT_BASE =
   "w-full rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus:outline-none " +
-  "dark:bg-white/5 bg-black/5 dark:border dark:border-white/10 border border-black/10 " +
-  "dark:text-gray-100 text-gray-900 dark:placeholder-gray-600 placeholder-gray-400 " +
+  "dark:bg-[#0d0d1a] bg-white dark:border dark:border-white/10 border border-black/10 " +
+  "dark:text-gray-100 text-gray-900 dark:placeholder-gray-500 placeholder-gray-400 " +
   "dark:[color-scheme:dark] " +
   "focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/20";
 
@@ -202,11 +202,11 @@ export default function ConfigPanel({
     >
       {/* Header */}
       <div
-        className="flex items-center justify-between px-4 py-3.5 flex-shrink-0"
+        className="flex items-center justify-between px-4 py-3.5 shrink-0"
         style={{ borderBottom: "1px solid var(--c-border)" }}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0">
             <Cpu size={13} className="text-white" />
           </div>
           <div>
@@ -292,7 +292,7 @@ export default function ConfigPanel({
                 type="button"
                 onClick={() => deleteEndpoint(selectedId)}
                 title="Remove endpoint"
-                className="w-9 flex-shrink-0 rounded-lg flex items-center justify-center text-red-400 hover:text-red-300 dark:bg-white/5 bg-black/5 dark:border dark:border-white/10 border border-black/10 transition-colors"
+                className="w-9 shrink-0 rounded-lg flex items-center justify-center text-red-400 hover:text-red-300 dark:bg-white/5 bg-black/5 dark:border dark:border-white/10 border border-black/10 transition-colors"
               >
                 <Trash2 size={13} />
               </button>
@@ -402,7 +402,7 @@ export default function ConfigPanel({
             >
               <CheckCircle2
                 size={15}
-                className="text-emerald-400 mt-0.5 flex-shrink-0"
+                className="text-emerald-400 mt-0.5 shrink-0"
               />
               <div className="text-xs text-emerald-400">
                 <p className="font-semibold">Connected!</p>
@@ -420,13 +420,10 @@ export default function ConfigPanel({
               exit={{ opacity: 0 }}
               className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg"
             >
-              <XCircle
-                size={15}
-                className="text-red-400 mt-0.5 flex-shrink-0"
-              />
+              <XCircle size={15} className="text-red-400 mt-0.5 shrink-0" />
               <div className="text-xs text-red-400">
                 <p className="font-semibold">Connection failed</p>
-                <p className="text-red-400/70 mt-0.5 break-words">
+                <p className="text-red-400/70 mt-0.5 wrap-break-word">
                   {connectionError}
                 </p>
               </div>
@@ -550,7 +547,7 @@ export default function ConfigPanel({
 
       {/* Footer */}
       <div
-        className="px-4 py-3 flex-shrink-0"
+        className="px-4 py-3 shrink-0"
         style={{ borderTop: "1px solid var(--c-border)" }}
       >
         <p className="text-xs text-center dark:text-gray-700 text-gray-400">

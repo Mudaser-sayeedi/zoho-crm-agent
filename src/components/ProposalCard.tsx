@@ -54,7 +54,7 @@ export default function ProposalCard({
   return (
     <div className="rounded-xl border border-zoho-accent/40 bg-zoho-darker/80 overflow-hidden animate-slide-up">
       {/* Header */}
-      <div className="bg-gradient-to-r from-zoho-accent/20 to-zoho-red/10 px-4 py-3 border-b border-zoho-accent/30">
+      <div className="bg-linear-to-r from-zoho-accent/20 to-zoho-red/10 px-4 py-3 border-b border-zoho-accent/30">
         <div className="flex items-center gap-2">
           <Zap size={16} className="text-zoho-accent" />
           <h3 className="text-sm font-semibold text-white">
@@ -99,7 +99,7 @@ export default function ProposalCard({
                 key={i}
                 className="flex gap-3 p-2.5 rounded-lg bg-zoho-card/50 border border-zoho-border/50"
               >
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-zoho-accent/20 border border-zoho-accent/40 flex items-center justify-center">
+                <div className="shrink-0 w-6 h-6 rounded-full bg-zoho-accent/20 border border-zoho-accent/40 flex items-center justify-center">
                   <span className="text-xs font-bold text-zoho-accent">
                     {step.step}
                   </span>
@@ -112,7 +112,7 @@ export default function ProposalCard({
                     <span className="text-xs font-medium text-white truncate">
                       {str(step.action)}
                     </span>
-                    <span className="text-xs font-mono text-blue-400 bg-blue-900/20 px-1.5 py-0.5 rounded border border-blue-800/30 truncate flex-shrink-0">
+                    <span className="text-xs font-mono text-blue-400 bg-blue-900/20 px-1.5 py-0.5 rounded border border-blue-800/30 truncate shrink-0">
                       {str(step.toolName)}
                     </span>
                   </div>

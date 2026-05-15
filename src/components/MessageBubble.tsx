@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import type { ChatMessage } from "@/types";
 import ToolCallLog from "./ToolCallLog";
@@ -23,6 +24,7 @@ interface MessageBubbleProps {
   onApproveProposal?: (messageId: string) => void;
   onRejectProposal?: (messageId: string) => void;
   isExecutingProposal?: boolean;
+  onRegenerate?: (messageId: string) => void;
 }
 
 const DOWNLOADABLE_LANGS = new Set([
@@ -108,6 +110,7 @@ export default function MessageBubble({
   onApproveProposal,
   onRejectProposal,
   isExecutingProposal,
+  onRegenerate,
 }: MessageBubbleProps) {
   const isUser = message.role === "user";
   const content =
@@ -121,7 +124,7 @@ export default function MessageBubble({
     >
       {/* ── Avatar ── */}
       <div
-        className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+        className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
           isUser
             ? "bg-indigo-600/20 border border-indigo-500/30"
             : "bg-zoho-accent/20 border border-zoho-accent/40"
@@ -148,7 +151,7 @@ export default function MessageBubble({
           >
             {/* Copy button — top-left for user, top-right for assistant */}
             {!message.isStreaming && (
-              <div className="flex-shrink-0 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+              <div className="shrink-0 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                 <CopyButton text={content} />
               </div>
             )}
@@ -168,9 +171,9 @@ export default function MessageBubble({
               }
             >
               {isUser ? (
-                <p className="whitespace-pre-wrap break-words">{content}</p>
+                <p className="whitespace-pre-wrap wrap-break-word">{content}</p>
               ) : (
-                <div className="prose dark:prose-invert prose-sm max-w-none break-words">
+                <div className="prose dark:prose-invert prose-sm max-w-none wrap-break-word">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={markdownComponents}
@@ -207,13 +210,25 @@ export default function MessageBubble({
           </div>
         )}
 
-        {/* Timestamp */}
-        <p className="text-xs text-gray-700 px-1">
-          {new Date(message.timestamp).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </p>
+        {/* Timestamp + per-message regenerate */}
+        <div className="flex items-center gap-2 px-1">
+          <p className="text-xs text-gray-700">
+            {new Date(message.timestamp).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+          {!isUser && !message.isStreaming && onRegenerate && (
+            <button
+              onClick={() => onRegenerate(message.id)}
+              title="Regenerate this response"
+              className="opacity-0 group-hover:opacity-100 transition-all duration-150 flex items-center gap-1 text-xs text-gray-600 hover:text-indigo-400"
+            >
+              <RefreshCw size={10} />
+              <span>Regenerate</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -264,7 +279,7 @@ const markdownComponents = {
             style={vscDarkPlus as Record<string, React.CSSProperties>}
             language={lang}
             PreTag="div"
-            className="!m-0 !rounded-none text-xs"
+            className="m-0! rounded-none! text-xs"
           >
             {codeText}
           </SyntaxHighlighter>

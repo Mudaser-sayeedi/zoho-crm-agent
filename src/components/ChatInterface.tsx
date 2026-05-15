@@ -34,6 +34,11 @@ export default function ChatInterface({
   const forceScrollRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Text accumulation — flushes via rAF instead of calling setMessages per token
+  const pendingTextRef = useRef("");
+  const rafRef = useRef<number | null>(null);
+  // Persistent AudioContext — created during user gesture, reused for chime
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   // â”€â”€ Smart scroll: only follow if near bottom or forced â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const scrollToBottom = useCallback(() => {
@@ -73,32 +78,69 @@ export default function ChatInterface({
     [],
   );
 
+  // Flush accumulated text tokens to state (called via rAF, not per-token)
+  const flushPendingText = useCallback(() => {
+    rafRef.current = null;
+    if (!pendingTextRef.current) return;
+    const text = pendingTextRef.current;
+    pendingTextRef.current = "";
+    updateLastMessage((m) => ({ ...m, content: m.content + text }));
+  }, [updateLastMessage]);
+
+  // Cancel any pending rAF on unmount
+  useEffect(
+    () => () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    },
+    [],
+  );
+
+  // Pre-create AudioContext ~300 ms after mount so it is ready before the
+  // first message. new AudioContext() can block the main thread for 1-3 s on
+  // Windows/Chrome (audio hardware init). Doing it here — during idle time,
+  // not inside a user-gesture handler — prevents the first-send page freeze.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (audioCtxRef.current) return;
+      try {
+        const AudioCtxClass =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        audioCtxRef.current = new AudioCtxClass();
+      } catch {
+        /* Web Audio not available */
+      }
+    }, 300);
+    return () => clearTimeout(id);
+  }, []);
+
   // ── Completion chime (Web Audio API) ────────────────────────────────────
-  const playChime = () => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      const ctx = new AudioCtx();
-      [523.25, 659.25, 783.99].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = freq;
-        osc.type = "sine";
-        const t = ctx.currentTime + i * 0.15;
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(0.12, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-        osc.start(t);
-        osc.stop(t + 0.45);
-      });
-    } catch {
-      /* Web Audio not available */
-    }
-  };
+  // AudioContext is pre-created during the send gesture (see sendMessage)
+  // so it's already in a running state when the chime fires.
+  const playChime = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx) return;
+    ctx
+      .resume()
+      .then(() => {
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = freq;
+          osc.type = "sine";
+          const t = ctx.currentTime + i * 0.15;
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+          osc.start(t);
+          osc.stop(t + 0.45);
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   // ── SSE streaming ────────────────────────────────────────────────────────
   const streamAgentResponse = useCallback(
@@ -151,11 +193,12 @@ export default function ChatInterface({
 
             switch (event.type) {
               case "text":
-                updateLastMessage((m) => ({
-                  ...m,
-                  content: m.content + String(event.content ?? ""),
-                }));
-                scrollToBottom();
+                // Accumulate in a ref; flush via rAF to avoid per-token
+                // DOM writes that cause layout thrashing and page freezes.
+                pendingTextRef.current += String(event.content ?? "");
+                if (rafRef.current === null) {
+                  rafRef.current = requestAnimationFrame(flushPendingText);
+                }
                 break;
 
               case "phase_change":
@@ -216,6 +259,19 @@ export default function ChatInterface({
                 break;
 
               case "done":
+                // Flush any buffered text tokens before finalising the message
+                if (rafRef.current !== null) {
+                  cancelAnimationFrame(rafRef.current);
+                  rafRef.current = null;
+                }
+                if (pendingTextRef.current) {
+                  const remaining = pendingTextRef.current;
+                  pendingTextRef.current = "";
+                  updateLastMessage((m) => ({
+                    ...m,
+                    content: m.content + remaining,
+                  }));
+                }
                 updateLastMessage((m) => ({
                   ...m,
                   isStreaming: false,
@@ -224,8 +280,10 @@ export default function ChatInterface({
                       ? "awaiting_approval"
                       : "complete",
                 }));
+                setIsStreaming(false);
                 playChime();
-                break;
+                return;
+              // eslint-disable-next-line no-fallthrough
             }
           }
         }
@@ -240,7 +298,14 @@ export default function ChatInterface({
         }));
       }
     },
-    [config, updateLastMessage, scrollToBottom],
+    [
+      config,
+      updateLastMessage,
+      scrollToBottom,
+      setIsStreaming,
+      flushPendingText,
+      playChime,
+    ],
   );
 
   // â”€â”€ Send message â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -251,6 +316,23 @@ export default function ChatInterface({
 
       forceScrollRef.current = true; // always scroll on new message
       isNearBottomRef.current = true;
+
+      // Unlock the AudioContext during this user gesture so playChime() works
+      // later. The context was pre-created in a useEffect (non-blocking);
+      // resume() here is cheap — it just transitions suspended → running.
+      // Fallback: if the 300 ms useEffect hasn't fired yet, create it now.
+      try {
+        if (!audioCtxRef.current) {
+          const AudioCtxClass =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext })
+              .webkitAudioContext;
+          audioCtxRef.current = new AudioCtxClass();
+        }
+        void audioCtxRef.current.resume();
+      } catch {
+        /* Web Audio not available */
+      }
 
       const userMsg: ChatMessage = {
         id: uuidv4(),
@@ -344,6 +426,36 @@ export default function ChatInterface({
     }
   }, [messages, isStreaming, streamAgentResponse]);
 
+  // Regenerate any assistant message by index — truncates conversation from that point
+  const handleRegenerateAt = useCallback(
+    async (messageId: string) => {
+      if (isStreaming) return;
+      const idx = messages.findIndex((m) => m.id === messageId);
+      if (idx === -1 || messages[idx].role !== "assistant") return;
+      const historyMsgs = messages.slice(0, idx); // everything before this assistant turn
+      const newAssistant: ChatMessage = {
+        id: uuidv4(),
+        role: "assistant",
+        content: "",
+        timestamp: new Date().toISOString(),
+        phase: "analyzing",
+        isStreaming: true,
+        toolCalls: [],
+      };
+      forceScrollRef.current = true;
+      isNearBottomRef.current = true;
+      setMessages([...historyMsgs, newAssistant]);
+      setIsStreaming(true);
+      try {
+        await streamAgentResponse(historyMsgs);
+      } finally {
+        setIsStreaming(false);
+        setExecutingProposalId(null);
+      }
+    },
+    [messages, isStreaming, streamAgentResponse],
+  );
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -358,7 +470,7 @@ export default function ChatInterface({
     >
       {/* â”€â”€ Header â”€â”€ */}
       <div
-        className="flex items-center justify-between px-4 sm:px-6 py-3 flex-shrink-0 backdrop-blur-sm z-10"
+        className="flex items-center justify-between px-4 sm:px-6 py-3 shrink-0 backdrop-blur-sm z-10"
         style={{
           borderBottom: "1px solid var(--c-border)",
           background: "var(--c-surface)",
@@ -368,7 +480,7 @@ export default function ChatInterface({
           {/* Mobile hamburger */}
           <button
             onClick={onOpenSidebar}
-            className="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 dark:hover:text-white hover:text-gray-700 dark:hover:bg-white/10 hover:bg-black/10 transition-all flex-shrink-0"
+            className="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 dark:hover:text-white hover:text-gray-700 dark:hover:bg-white/10 hover:bg-black/10 transition-all shrink-0"
           >
             <Menu size={17} />
           </button>
@@ -384,7 +496,7 @@ export default function ChatInterface({
         {messages.length > 0 && (
           <button
             onClick={clearChat}
-            className="flex items-center gap-1.5 text-xs text-gray-500 dark:hover:text-gray-300 hover:text-gray-700 transition-colors px-2 py-1.5 rounded-lg dark:hover:bg-white/8 hover:bg-black/8 flex-shrink-0 ml-2"
+            className="flex items-center gap-1.5 text-xs text-gray-500 dark:hover:text-gray-300 hover:text-gray-700 transition-colors px-2 py-1.5 rounded-lg dark:hover:bg-white/8 hover:bg-black/8 shrink-0 ml-2"
           >
             <Trash2 size={12} />
             <span className="hidden sm:inline">Clear</span>
@@ -414,6 +526,7 @@ export default function ChatInterface({
                     message={msg}
                     onApproveProposal={handleApproveProposal}
                     onRejectProposal={handleRejectProposal}
+                    onRegenerate={!isStreaming ? handleRegenerateAt : undefined}
                     isExecutingProposal={
                       executingProposalId === msg.id && isStreaming
                     }
@@ -444,11 +557,13 @@ export default function ChatInterface({
 
       {/* ── Input ── */}
       <div
-        className="flex-shrink-0 px-3 sm:px-6 py-3 backdrop-blur-sm"
-        style={{
-        //   borderTop: "1px solid var(--c-border)",
-        //   background: "var(--c-surface)",
-        }}
+        className="shrink-0 px-3 sm:px-6 py-3 backdrop-blur-sm"
+        style={
+          {
+            //   borderTop: "1px solid var(--c-border)",
+            //   background: "var(--c-surface)",
+          }
+        }
       >
         <div
           className="relative max-w-3xl mx-auto rounded-xl transition-all duration-200"
@@ -523,7 +638,7 @@ function WelcomeScreen({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-zoho-red mx-auto mb-5 flex items-center justify-center shadow-2xl shadow-indigo-500/30">
+        <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-indigo-500 via-purple-500 to-zoho-red mx-auto mb-5 flex items-center justify-center shadow-2xl shadow-indigo-500/30">
           <span className="text-2xl">🤖</span>
         </div>
         <h2 className="text-xl font-bold dark:text-gray-100 text-gray-900 mb-2">

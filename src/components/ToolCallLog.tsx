@@ -70,9 +70,9 @@ function ToolCallItem({ call }: { call: ToolCallInfo }) {
           </span>
         )}
         {expanded ? (
-          <ChevronUp size={12} className="text-gray-500 flex-shrink-0" />
+          <ChevronUp size={12} className="text-gray-500 shrink-0" />
         ) : (
-          <ChevronDown size={12} className="text-gray-500 flex-shrink-0" />
+          <ChevronDown size={12} className="text-gray-500 shrink-0" />
         )}
       </button>
 
@@ -89,7 +89,7 @@ function ToolCallItem({ call }: { call: ToolCallInfo }) {
               {/* Arguments */}
               <div>
                 <p className="text-gray-500 mb-1">Arguments:</p>
-                <pre className="text-gray-300 text-xs overflow-x-auto whitespace-pre-wrap break-words bg-black/30 rounded p-2">
+                <pre className="text-gray-300 text-xs overflow-x-auto whitespace-pre-wrap wrap-break-word bg-black/30 rounded p-2">
                   {JSON.stringify(call.arguments, null, 2)}
                 </pre>
               </div>
@@ -98,7 +98,7 @@ function ToolCallItem({ call }: { call: ToolCallInfo }) {
               {call.result !== undefined && (
                 <div>
                   <p className="text-gray-500 mb-1">Result:</p>
-                  <pre className="text-green-300 text-xs overflow-x-auto whitespace-pre-wrap break-words bg-black/30 rounded p-2">
+                  <pre className="text-green-300 text-xs overflow-x-auto whitespace-pre-wrap wrap-break-word bg-black/30 rounded p-2">
                     {JSON.stringify(call.result, null, 2)}
                   </pre>
                 </div>
@@ -108,7 +108,7 @@ function ToolCallItem({ call }: { call: ToolCallInfo }) {
               {call.error !== undefined && call.error !== null && (
                 <div>
                   <p className="text-gray-500 mb-1">Error:</p>
-                  <pre className="text-red-300 text-xs overflow-x-auto whitespace-pre-wrap break-words bg-black/30 rounded p-2">
+                  <pre className="text-red-300 text-xs overflow-x-auto whitespace-pre-wrap wrap-break-word bg-black/30 rounded p-2">
                     {typeof call.error === "string"
                       ? call.error
                       : JSON.stringify(call.error, null, 2)}

@@ -75,7 +75,7 @@ export default function HomePage() {
         style={{ background: "var(--c-bg)" }}
       >
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center animate-pulse">
+          <div className="w-10 h-10 rounded-2xl bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center animate-pulse">
             <span className="text-lg">🤖</span>
           </div>
           <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
@@ -125,7 +125,7 @@ export default function HomePage() {
       </AnimatePresence>
 
       {/* ── Desktop sidebar ── */}
-      <div className="hidden lg:flex flex-shrink-0">
+      <div className="hidden lg:flex shrink-0">
         <ConfigPanel
           config={config}
           onChange={handleConfigChange}
