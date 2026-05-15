@@ -1,0 +1,107 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Theme CSS Variables ────────────────────────────────── */
+/* Dark mode (default) */
+:root,
+.dark {
+  color-scheme: dark;
+  --c-bg: #09090f;
+  --c-surface: #0f0f1a;
+  --c-sidebar: #0a0a15;
+  --c-card: #111827;
+  --c-border: rgba(255, 255, 255, 0.08);
+  --c-text: #f1f5f9;
+  --c-muted: #94a3b8;
+  --c-subtle: #475569;
+  --c-primary: #6366f1;
+  --c-primary-hover: #4f46e5;
+}
+
+/* Light mode */
+.light {
+  color-scheme: light;
+  --c-bg: #f1f5f9;
+  --c-surface: #f8fafc;
+  --c-sidebar: #ffffff;
+  --c-card: #ffffff;
+  --c-border: rgba(0, 0, 0, 0.1);
+  --c-text: #0f172a;
+  --c-muted: #64748b;
+  --c-subtle: #94a3b8;
+  --c-primary: #4f46e5;
+  --c-primary-hover: #4338ca;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--c-bg);
+  color: var(--c-text);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+/* ─── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.6);
+}
+
+/* ─── Prose markdown overrides ───────────────────────────── */
+.prose p {
+  margin: 0.4em 0;
+}
+.prose pre {
+  margin: 0.5em 0;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.25em;
+}
+
+/* Tighten code blocks inside prose */
+.prose :not(pre) > code {
+  padding: 0.15em 0.4em;
+  border-radius: 0.3em;
+  font-size: 0.85em;
+}
+
+/* ─── Textarea fix ───────────────────────────────────────── */
+textarea {
+  overflow-x: hidden;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* ─── Light mode zoho-* class overrides ─────────────────── */
+.light .bg-zoho-darker {
+  background-color: var(--c-bg) !important;
+}
+.light .bg-zoho-dark {
+  background-color: var(--c-surface) !important;
+}
+.light .bg-zoho-card {
+  background-color: var(--c-card) !important;
+}
+.light .border-zoho-border {
+  border-color: var(--c-border) !important;
+}
