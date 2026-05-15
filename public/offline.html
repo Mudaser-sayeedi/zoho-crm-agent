@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zoho CRM AI Agent — Offline</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #09090f;
+        color: #f1f5f9;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        padding: 2rem;
+        text-align: center;
+      }
+
+      .icon {
+        width: 80px;
+        height: 80px;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 2rem;
+        box-shadow: 0 0 40px rgba(99, 102, 241, 0.3);
+      }
+
+      .icon svg {
+        width: 44px;
+        height: 44px;
+        fill: white;
+      }
+
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 0.75rem;
+        color: #f1f5f9;
+      }
+
+      p {
+        font-size: 1rem;
+        color: #94a3b8;
+        max-width: 340px;
+        line-height: 1.6;
+        margin-bottom: 2rem;
+      }
+
+      button {
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        padding: 0.75rem 2rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.2s;
+      }
+
+      button:hover {
+        opacity: 0.85;
+      }
+
+      .status {
+        margin-top: 1.5rem;
+        font-size: 0.8rem;
+        color: #475569;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path
+          d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4zm7-2.18 8 4V20.18l-8-4V3.82z"
+        />
+      </svg>
+    </div>
+
+    <h1>You're Offline</h1>
+    <p>
+      No internet connection detected. Please check your network and try again
+      to continue using Zoho CRM AI Agent.
+    </p>
+
+    <button onclick="location.reload()">Try Again</button>
+
+    <p class="status">
+      The app will reconnect automatically when your network is restored.
+    </p>
+  </body>
+</html>
